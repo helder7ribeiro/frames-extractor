@@ -1,0 +1,66 @@
+server:
+  port: 8090
+
+spring:
+  application:
+    name: frames-extractor
+  threads:
+    virtual:
+      enabled: true
+  servlet:
+    multipart:
+      max-file-size: 512MB
+      max-request-size: 512MB
+  profiles:
+    active: local  # um único profile local
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      show-details: always
+
+frames:
+  fps: ${FRAMES_FPS:5}
+  scale: ${FRAMES_SCALE:640}
+  max-frames: ${FRAMES_MAX:500}
+  timeout-seconds: ${FFMPEG_TIMEOUT:180}
+  queueUrl: ${FRAMES_QUEUE_URL:http://localhost:4566/000000000000/video-frames.fifo}
+
+s3:
+  bucket: video-frames
+  prefix: zips/
+
+aws:
+  region: us-east-1
+  endpoint: ${AWS_ENDPOINT:http://localhost:4566}
+
+app:
+  messaging:
+    sqs:
+      consumer:
+        queueName: jobs-events.fifo     # ou defina queueUrl diretamente
+        region: us-east-1
+        endpoint: http://localhost:4566
+        maxMessages: 10
+        waitTimeSeconds: 10
+        visibilityTimeoutSeconds: 60    # aplica ao receive (opcional)
+        extendVisibilitySeconds: 120    # estende periodicamente durante o processamento (0=desabilita)
+        pollIntervalMillis: 1000
+        concurrency: 4
+        enabled: true
+        accessKey: test
+        secretKey: test
+      publisher:
+        queueName: jobs-ready.fifo
+        region: us-east-1
+        endpoint: http://localhost:4566
+        createQueueIfMissing: true
+        fifo: true
+        contentBasedDeduplication: true
+        defaultDelaySeconds: 0
+        messageGroupStrategy: user
+        staticMessageGroupId: jobs

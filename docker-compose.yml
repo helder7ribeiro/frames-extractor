@@ -1,0 +1,49 @@
+version: "3.9"
+
+services:
+  localstack:
+    image: localstack/localstack:latest
+    container_name: localstack
+    ports:
+      - "4566:4566"
+      - "4571:4571"
+    environment:
+      - SERVICES=s3,message,kinesis,iam,sts,logs,events
+      - AWS_DEFAULT_REGION=us-east-1
+      - LS_LOG=info
+      - DEBUG=0
+      - PERSISTENCE=1
+      - LOCALSTACK_HOST=localstack
+    volumes:
+      - localstack-data:/var/lib/localstack
+      - ./localstack/init:/etc/localstack/init/ready.d
+    healthcheck:
+      test: ["CMD", "bash", "-c", "awslocal sts get-caller-identity >/dev/null 2>&1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Web UI S3 apontando diretamente para o LocalStack
+  s3manager:
+    image: cloudlena/s3manager:latest
+    container_name: s3manager
+    ports:
+      - "8088:8080"   # UI em http://localhost:8088
+    environment:
+      - ENDPOINT=localstack:4566        # <<< sem http:// e sem barra
+      - REGION=us-east-1
+      - ACCESS_KEY_ID=test
+      - SECRET_ACCESS_KEY=test
+      - USE_SSL=false                   # LocalStack é http
+      - SKIP_SSL_VERIFICATION=true
+      # opcionais:
+      # - ALLOW_DELETE=true
+      # - FORCE_DOWNLOAD=true
+      # - LIST_RECURSIVE=false
+    depends_on:
+      - localstack
+
+
+
+volumes:
+  localstack-data:
