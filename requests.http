@@ -1,0 +1,10 @@
+### Upload de vídeo para gerar ZIP
+POST http://localhost:8080/videos/zip
+Content-Type: multipart/form-data; boundary=WebAppBoundary
+
+--WebAppBoundary
+Content-Disposition: form-data; name="file"; filename="sample.mp4"
+Content-Type: video/mp4
+
+< ./sample/SampleVideo_1280x720_1mb.mp4
+--WebAppBoundary--
