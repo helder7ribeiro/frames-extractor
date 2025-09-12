@@ -1,9 +1,10 @@
 package org.fiap.framesextractor.application.port.driven;
 
-
 import org.fiap.framesextractor.domain.model.Job;
 
-public interface JobCompleted {
+public interface JobNotificationPort {
 
-    void jobCompleted(Job saved);
+    void notifyJobCompleted(Job job);
+
+    void notifyJobFailed(Job job);
 }

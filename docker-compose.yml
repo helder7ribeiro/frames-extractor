@@ -8,7 +8,7 @@ services:
       - "4566:4566"
       - "4571:4571"
     environment:
-      - SERVICES=s3,message,kinesis,iam,sts,logs,events
+      - SERVICES=s3,message,kinesis,iam,sts,logs,events,sqs
       - AWS_DEFAULT_REGION=us-east-1
       - LS_LOG=info
       - DEBUG=0

@@ -1,0 +1,11 @@
+s3:
+  bucket: test-bucket-frames
+
+app:
+  messaging:
+    sqs:
+      consumer:
+        queueName: test-jobs-events.fifo
+        enabled: false
+      publisher:
+        queueName: test-jobs-ready.fifo

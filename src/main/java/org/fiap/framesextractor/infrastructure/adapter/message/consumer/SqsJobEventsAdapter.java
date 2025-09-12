@@ -1,19 +1,26 @@
 package org.fiap.framesextractor.infrastructure.adapter.message.consumer;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.fiap.framesextractor.application.port.driver.JobVideoReceivedHandler;
+import org.fiap.framesextractor.application.port.driver.ExtractFramesUseCase;
 import org.fiap.framesextractor.domain.model.Job;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import software.amazon.awssdk.services.sqs.SqsClient;
-import software.amazon.awssdk.services.sqs.model.*;
+import software.amazon.awssdk.services.sqs.model.DeleteMessageRequest;
+import software.amazon.awssdk.services.sqs.model.GetQueueUrlRequest;
+import software.amazon.awssdk.services.sqs.model.Message;
+import software.amazon.awssdk.services.sqs.model.ReceiveMessageRequest;
 
 import java.util.List;
-import java.util.concurrent.*;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
 @Slf4j
 @Component
@@ -22,11 +29,11 @@ public class SqsJobEventsAdapter {
 
     private final SqsClient sqs;
     private final SqsConsumerProperties props;
-    private final JobVideoReceivedHandler handler;
+    private final ExtractFramesUseCase extractFramesUseCase;
 
-    private final ObjectMapper objectMapper;
+    private final ObjectMapper objectMapper = new ObjectMapper().registerModule(new JavaTimeModule());
 
-    private volatile String queueUrl;
+    private volatile String queueUrl; // Mantém a URL em cache após a primeira resolução
     private ExecutorService executor;
 
     @PostConstruct
@@ -35,51 +42,44 @@ public class SqsJobEventsAdapter {
             log.warn("SQS consumer DISABLED via config.");
             return;
         }
-        this.queueUrl = resolveQueueUrl();
         this.executor = new ThreadPoolExecutor(
                 props.getConcurrency(),
                 props.getConcurrency(),
                 30, TimeUnit.SECONDS,
                 new LinkedBlockingQueue<>(props.getConcurrency() * 10),
-                new ThreadFactory() {
-                    private final ThreadFactory tf = Executors.defaultThreadFactory();
-                    @Override public Thread newThread(Runnable r) {
-                        Thread t = tf.newThread(r);
-                        t.setName("sqs-consumer-" + t.getId());
-                        t.setDaemon(true);
-                        return t;
-                    }
-                },
-                new ThreadPoolExecutor.CallerRunsPolicy()
+                (r, executor) -> log.warn("Task rejected. Pool is full.")
         );
-        log.info("SQS consumer inicializado. queueUrl={}, concurrency={}, pollInterval={}ms",
-                queueUrl, props.getConcurrency(), props.getPollIntervalMillis());
+        log.info("SQS consumer inicializado. Concorrência={}, Intervalo de poll={}ms",
+                props.getConcurrency(), props.getPollIntervalMillis());
     }
 
     @PreDestroy
     void shutdown() {
-        if (executor != null) executor.shutdownNow();
+        if (executor != null) {
+            executor.shutdownNow();
+        }
     }
 
     @Scheduled(fixedDelayString = "${app.messaging.sqs.consumer.poll-interval-millis:1000}")
     public void poll() {
         if (!props.isEnabled()) return;
 
+        // Resolução "lazy" da URL. Acontece na primeira execução do poll.
+        if (this.queueUrl == null) {
+            this.queueUrl = resolveQueueUrl();
+            log.info("URL da fila SQS resolvida para: {}", this.queueUrl);
+        }
+
         try {
-            ReceiveMessageRequest.Builder rb = ReceiveMessageRequest.builder()
+            ReceiveMessageRequest request = ReceiveMessageRequest.builder()
                     .queueUrl(queueUrl)
                     .maxNumberOfMessages(props.getMaxMessages())
                     .waitTimeSeconds(props.getWaitTimeSeconds())
-                    .messageAttributeNames("All")
-                    .attributeNames(QueueAttributeName.ALL);
+                    .visibilityTimeout(props.getVisibilityTimeoutSeconds() > 0 ? props.getVisibilityTimeoutSeconds() : null)
+                    .build();
 
-            if (props.getVisibilityTimeoutSeconds() > 0) {
-                rb = rb.visibilityTimeout(props.getVisibilityTimeoutSeconds());
-            }
-
-            ReceiveMessageResponse resp = sqs.receiveMessage(rb.build());
-            List<Message> messages = resp.messages();
-            if (messages == null || messages.isEmpty()) return;
+            List<Message> messages = sqs.receiveMessage(request).messages();
+            if (messages.isEmpty()) return;
 
             for (Message m : messages) {
                 executor.submit(() -> processMessage(m));
@@ -89,65 +89,21 @@ public class SqsJobEventsAdapter {
         }
     }
 
-    private void processMessage(Message m) {
-        String receipt = m.receiptHandle();
-        String body = m.body();
-
-        ScheduledExecutorService visExt = null;
-        ScheduledFuture<?> visTask = null;
+    private void processMessage(Message message) {
         try {
+            log.info("Processando mensagem: {}", message.messageId());
+            Job job = objectMapper.readValue(message.body(), Job.class);
 
-            Job job = objectMapper.readValue(body, Job.class);
+            extractFramesUseCase.extractFrames(job);
 
-            if (props.getExtendVisibilitySeconds() > 0) {
-                visExt = Executors.newSingleThreadScheduledExecutor(r -> {
-                    Thread t = new Thread(r, "sqs-visibility-extender");
-                    t.setDaemon(true);
-                    return t;
-                });
-                int extendBy = props.getExtendVisibilitySeconds();
-                visTask = visExt.scheduleAtFixedRate(
-                        () -> safeExtendVisibility(receipt, extendBy),
-                        extendBy / 2L,
-                        extendBy / 2L,
-                        TimeUnit.SECONDS
-                );
-            }
-
-            handler.handle(job);
-
-            deleteMessage(receipt);
-            log.info("Mensagem processada e removida. messageId={}, jobId={}",
-                    m.messageId(), job.getId());
-
-        } catch (Throwable ex) {
-            log.error("Erro ao processar mensagem: {} | body={}", ex.getMessage(), body, ex);
-        } finally {
-            if (visTask != null) visTask.cancel(true);
-            if (visExt != null) visExt.shutdownNow();
-        }
-    }
-
-    private void deleteMessage(String receipt) {
-        try {
             sqs.deleteMessage(DeleteMessageRequest.builder()
                     .queueUrl(queueUrl)
-                    .receiptHandle(receipt)
+                    .receiptHandle(message.receiptHandle())
                     .build());
-        } catch (Exception e) {
-            log.warn("Falha ao deletar mensagem: {}", e.getMessage(), e);
-        }
-    }
+            log.info("Mensagem {} processada e removida com sucesso.", message.messageId());
 
-    private void safeExtendVisibility(String receipt, int seconds) {
-        try {
-            sqs.changeMessageVisibility(ChangeMessageVisibilityRequest.builder()
-                    .queueUrl(queueUrl)
-                    .receiptHandle(receipt)
-                    .visibilityTimeout(seconds)
-                    .build());
         } catch (Exception e) {
-            log.debug("Falha ao mudar visibility: {}", e.getMessage());
+            log.error("Erro ao processar mensagem {}: {}. A mensagem retornará à fila.", message.messageId(), e.getMessage(), e);
         }
     }
 
@@ -158,8 +114,7 @@ public class SqsJobEventsAdapter {
         if (props.getQueueName() == null || props.getQueueName().isBlank()) {
             throw new IllegalStateException("Configure app.messaging.sqs.consumer.queueUrl OU queueName");
         }
-        GetQueueUrlResponse r = sqs.getQueueUrl(GetQueueUrlRequest.builder()
-                .queueName(props.getQueueName()).build());
-        return r.queueUrl();
+        return sqs.getQueueUrl(GetQueueUrlRequest.builder().queueName(props.getQueueName()).build()).queueUrl();
     }
 }
+
