@@ -28,39 +28,42 @@ frames:
   scale: ${FRAMES_SCALE:640}
   max-frames: ${FRAMES_MAX:500}
   timeout-seconds: ${FFMPEG_TIMEOUT:180}
-  queueUrl: ${FRAMES_QUEUE_URL:http://localhost:4566/000000000000/video-frames.fifo}
+  queueUrl: ${FRAMES_QUEUE_URL}
+  videoBucket: ${FRAMES_VIDEO_BUCKET}
 
 s3:
-  bucket: video-frames
+  bucket: videos-hacka-bucket
   prefix: zips/
 
 aws:
   region: us-east-1
-  endpoint: ${AWS_ENDPOINT:http://localhost:4566}
+  endpoint: ${AWS_ENDPOINT}
 
 app:
   messaging:
     sqs:
       consumer:
-        queueName: jobs-events.fifo     # ou defina queueUrl diretamente
+        queueName: jobs-events.fifo
         region: us-east-1
-        endpoint: http://localhost:4566
         maxMessages: 10
         waitTimeSeconds: 10
-        visibilityTimeoutSeconds: 60    # aplica ao receive (opcional)
-        extendVisibilitySeconds: 120    # estende periodicamente durante o processamento (0=desabilita)
+        visibilityTimeoutSeconds: 60
+        extendVisibilitySeconds: 120
         pollIntervalMillis: 1000
         concurrency: 4
         enabled: true
-        accessKey: test
-        secretKey: test
+        accessKey: ${AWS_ACCESS_KEY_ID}
+        secretKey: ${AWS_SECRET_ACCESS_KEY}
+        sessionToken: ${AWS_SESSION_TOKEN}
       publisher:
         queueName: jobs-ready.fifo
         region: us-east-1
-        endpoint: http://localhost:4566
         createQueueIfMissing: true
         fifo: true
         contentBasedDeduplication: true
         defaultDelaySeconds: 0
         messageGroupStrategy: user
         staticMessageGroupId: jobs
+        accessKey: ${AWS_ACCESS_KEY_ID}
+        secretKey: ${AWS_SECRET_ACCESS_KEY}
+        sessionToken: ${AWS_SESSION_TOKEN}

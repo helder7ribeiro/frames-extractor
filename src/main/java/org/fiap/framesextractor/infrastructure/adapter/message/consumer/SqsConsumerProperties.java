@@ -26,9 +26,9 @@ public class SqsConsumerProperties {
     @NotBlank
     private String region = "us-east-1";
 
-    /** Credenciais fake p/ LocalStack */
-    private String accessKey = "test";
-    private String secretKey = "test";
+    private String accessKey;
+    private String secretKey;
+    private String sessionToken;
 
     /** Polling */
     @Min(1) @Max(10)
