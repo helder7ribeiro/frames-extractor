@@ -37,7 +37,7 @@ public class FrameExtractUseCase {
     private static final int PIPE_BUFFER   = 1 * 1024 * 1024;
 
     /** Bucket de saída para o ZIP dos frames (ajuste conforme seu ambiente). */
-    private static final String OUT_BUCKET = "video-frames";
+    private static final String OUT_BUCKET = "videos-hacka-bucket";
 
     // Frequência de logs
     private static final int LOG_EVERY_FRAMES = 10; // log a cada 10 frames
@@ -52,8 +52,7 @@ public class FrameExtractUseCase {
         final String corr = UUID.randomUUID().toString();
         final String outKey = "zips/" + corr + ".zip";
 
-        // Garante que o bucket de saída exista
-        ensureBucketExists(OUT_BUCKET);
+
 
         S3Ref in = S3Ref.parse(sourceS3Uri);
 
@@ -127,33 +126,6 @@ public class FrameExtractUseCase {
                 } catch (IOException e) {
                     log.warn("Falha ao remover temp file {}: {}", tempInput, e.getMessage());
                 }
-            }
-        }
-    }
-
-    /** Cria o bucket se não existir (compatível com LocalStack). */
-    private void ensureBucketExists(String bucket) {
-        try {
-            s3.headBucket(HeadBucketRequest.builder().bucket(bucket).build());
-            log.debug("Bucket já existe: {}", bucket);
-        } catch (S3Exception e) {
-            // Se não existir (404 / NotFound), cria
-            if (e.statusCode() == 404 || "NotFound".equalsIgnoreCase(
-                    e.awsErrorDetails() != null ? e.awsErrorDetails().errorCode() : "")) {
-                log.info("Bucket não existe. Criando: s3://{}", bucket);
-                try {
-                    // Em LocalStack geralmente funciona SEM CreateBucketConfiguration.
-                    s3.createBucket(CreateBucketRequest.builder().bucket(bucket).build());
-                } catch (BucketAlreadyOwnedByYouException | BucketAlreadyExistsException ignored) {
-                    // corrida entre threads? ok.
-                }
-                // Espera ficar disponível
-                try (S3Waiter waiter = s3.waiter()) {
-                    waiter.waitUntilBucketExists(HeadBucketRequest.builder().bucket(bucket).build());
-                }
-                log.info("Bucket disponível: s3://{}", bucket);
-            } else {
-                throw e; // outro erro (permissão, endpoint, etc.)
             }
         }
     }
