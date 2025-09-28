@@ -13,6 +13,14 @@ spring:
       max-request-size: 512MB
   profiles:
     active: local  # um único profile local
+  cloud:
+    aws:
+      endpoint: http://localhost:4566
+      credentials:
+        access-key: test
+        secret-key: test
+      region:
+        static: us-east-1
 
 management:
   endpoints:
@@ -37,6 +45,8 @@ s3:
 aws:
   region: us-east-1
   endpoint: ${AWS_ENDPOINT:http://localhost:4566}
+  sns:
+    topic-arn: ${TOPIC_ARN:"arn:aws:sns:us-east-1:000000000000:zips-gerados.fifo"}
 
 app:
   messaging:
@@ -44,7 +54,7 @@ app:
       consumer:
         queueName: jobs-events.fifo     # ou defina queueUrl diretamente
         region: us-east-1
-        endpoint: http://localhost:4566
+        endpoint: ${AWS_ENDPOINT:http://localhost:4566}
         maxMessages: 10
         waitTimeSeconds: 10
         visibilityTimeoutSeconds: 60    # aplica ao receive (opcional)
@@ -54,13 +64,3 @@ app:
         enabled: true
         accessKey: test
         secretKey: test
-      publisher:
-        queueName: jobs-ready.fifo
-        region: us-east-1
-        endpoint: http://localhost:4566
-        createQueueIfMissing: true
-        fifo: true
-        contentBasedDeduplication: true
-        defaultDelaySeconds: 0
-        messageGroupStrategy: user
-        staticMessageGroupId: jobs

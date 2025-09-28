@@ -88,6 +88,7 @@ public class FrameExtractUseCase {
             int frameCount = 0;
             String resultObject = null;
             String fferr = "";
+            String resultPath = null;
 
             try {
                 // Aguarda término do zip e upload
@@ -100,8 +101,8 @@ public class FrameExtractUseCase {
                     log.warn("FFmpeg exited with code {}. stderr:\n{}", exit, fferr);
                 }
 
-
-                log.info("ZIP pronto: s3://{}/{} (frames={}, resultObject={})", OUT_BUCKET, outKey, frameCount, resultObject);
+                resultPath = "s3://%s/%s".formatted(OUT_BUCKET, outKey);
+                log.info("ZIP pronto: {} (frames={}, resultObject={})", resultPath, frameCount, resultObject);
 
                 if (frameCount == 0) {
                     // ajudar a depurar quando vier 0 frames
@@ -110,7 +111,7 @@ public class FrameExtractUseCase {
                                     "STDERR do ffmpeg:\n{}",
                             corr, fferr);
                 }
-                return resultObject;
+                return resultPath;
             } finally {
                 try { pos.close(); } catch (IOException ignore) {}
                 try { pis.close(); } catch (IOException ignore) {}
