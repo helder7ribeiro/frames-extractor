@@ -23,7 +23,7 @@ spec:
           image: ${DOCKER_USERNAME}/${APP_NAME}:latest
           imagePullPolicy: Always
           ports:
-            - containerPort: 8080
+            - containerPort: 8090
           env:
             - name: AWS_ACCESS_KEY_ID
               valueFrom:
@@ -61,12 +61,12 @@ spec:
           livenessProbe:
             httpGet:
               path: /actuator/health
-              port: 8080
-            initialDelaySeconds: 30
+              port: 8090
+            initialDelaySeconds: 40
             periodSeconds: 10
           readinessProbe:
             httpGet:
               path: /actuator/health
-              port: 8080
-            initialDelaySeconds: 20
+              port: 8090
+            initialDelaySeconds: 40
             periodSeconds: 10
