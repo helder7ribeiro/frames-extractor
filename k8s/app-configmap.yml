@@ -1,7 +1,7 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: fastfood-produto-config
-  namespace: framesextractor
+  name: frames-extractor-config
+  namespace: framegenerator
 data:
   PROFILE: 'DEV'
