@@ -15,7 +15,6 @@ spring:
     active: local  # um único profile local
   cloud:
     aws:
-      endpoint: http://localhost:4566
       credentials:
         access-key: ${AWS_ACCESS_KEY_ID}
         secret-key: ${AWS_SECRET_ACCESS_KEY}
@@ -46,7 +45,6 @@ s3:
 
 aws:
   region: us-east-1
-  endpoint: ${AWS_ENDPOINT}
   sns:
     topic-arn: ${TOPIC_ARN:"arn:aws:sns:us-east-1:000000000000:zips-gerados.fifo"}
 

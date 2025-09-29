@@ -10,6 +10,13 @@ import org.fiap.framesextractor.application.port.driven.JobCompleted;
 import org.fiap.framesextractor.domain.model.Job;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
+import software.amazon.awssdk.auth.credentials.AwsSessionCredentials;
+import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
+import software.amazon.awssdk.regions.Region;
+import software.amazon.awssdk.services.sns.SnsClient;
+import software.amazon.awssdk.services.sns.model.PublishRequest;
+
+import java.util.UUID;
 
 @Slf4j
 @Component
@@ -18,20 +25,46 @@ public class SqsJobCompletedAdapter implements JobCompleted {
 
     private final SnsTemplate snsTemplate;
 
+    @Value("${spring.cloud.aws.credentials.access-key}")
+    private String accessKey;
+
+    @Value("${spring.cloud.aws.credentials.secret-key}")
+    private String secretKey;
+
+    @Value("${spring.cloud.aws.credentials.session-token}")
+    private String sessionToken;
+
+    @Value("${spring.cloud.aws.region.static}")
+    private String region;
+
     @Value("${aws.sns.topic-arn}")
-    private String arnTopicoSns;
+    private String topicArn;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Override
     public void jobCompleted(Job saved) {
-        try {
+        AwsSessionCredentials sessionCredentials = AwsSessionCredentials.create(
+                accessKey,
+                secretKey,
+                sessionToken
+        );
+
+        try (SnsClient snsClient = SnsClient.builder()
+                .region(Region.of(region))
+                .credentialsProvider(StaticCredentialsProvider.create(sessionCredentials))
+                .build()) {
             String body = serialize(saved);
-            SnsNotification<String> notification = SnsNotification.builder(body)
-                    .groupId("default")
-                    .deduplicationId("theDeduplicationId")
+
+            PublishRequest request = PublishRequest.builder()
+                    .message(body)
+                    .topicArn(topicArn)
+                    .messageGroupId("default")
+                    .messageDeduplicationId(UUID.randomUUID().toString())
                     .build();
-            snsTemplate.sendNotification(this.arnTopicoSns, notification);
+
+            snsClient.publish(request);
+
             log.info("Adaptador SNS publicou a notificação com sucesso.");
         } catch (Exception e) {
             log.error("Erro ao publicar notificação no SNS: {}", e.getMessage());
