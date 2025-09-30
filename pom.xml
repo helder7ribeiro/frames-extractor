@@ -33,6 +33,7 @@
 
     <properties>
         <java.version>21</java.version>
+        <spring-cloud-aws.version>3.1.1</spring-cloud-aws.version>
     </properties>
 
     <dependencies>
@@ -155,6 +156,10 @@
             <version>5.10.2</version>
             <scope>test</scope>
         </dependency>
+        <dependency>
+            <groupId>io.awspring.cloud</groupId>
+            <artifactId>spring-cloud-aws-starter-sns</artifactId>
+        </dependency>
     </dependencies>
 
     <dependencyManagement>
@@ -163,6 +168,13 @@
                 <groupId>software.amazon.awssdk</groupId>
                 <artifactId>bom</artifactId>
                 <version>2.25.54</version> <!-- escolha a última estável -->
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>io.awspring.cloud</groupId>
+                <artifactId>spring-cloud-aws-dependencies</artifactId>
+                <version>${spring-cloud-aws.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>

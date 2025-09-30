@@ -13,6 +13,14 @@ spring:
       max-request-size: 512MB
   profiles:
     active: local  # um único profile local
+  cloud:
+    aws:
+      credentials:
+        access-key: ${AWS_ACCESS_KEY_ID}
+        secret-key: ${AWS_SECRET_ACCESS_KEY}
+        session-token: ${AWS_SESSION_TOKEN}
+      region:
+        static: us-east-1
 
 management:
   endpoints:
@@ -37,7 +45,8 @@ s3:
 
 aws:
   region: us-east-1
-  endpoint: ${AWS_ENDPOINT}
+  sns:
+    topic-arn: ${TOPIC_ARN:"arn:aws:sns:us-east-1:000000000000:zips-gerados.fifo"}
 
 app:
   messaging:
@@ -52,18 +61,6 @@ app:
         pollIntervalMillis: 1000
         concurrency: 4
         enabled: true
-        accessKey: ${AWS_ACCESS_KEY_ID}
-        secretKey: ${AWS_SECRET_ACCESS_KEY}
-        sessionToken: ${AWS_SESSION_TOKEN}
-      publisher:
-        queueName: jobs-ready.fifo
-        region: us-east-1
-        createQueueIfMissing: true
-        fifo: true
-        contentBasedDeduplication: true
-        defaultDelaySeconds: 0
-        messageGroupStrategy: user
-        staticMessageGroupId: jobs
         accessKey: ${AWS_ACCESS_KEY_ID}
         secretKey: ${AWS_SECRET_ACCESS_KEY}
         sessionToken: ${AWS_SESSION_TOKEN}
