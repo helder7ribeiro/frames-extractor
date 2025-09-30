@@ -6,7 +6,7 @@ on:
       app_name:
         description: 'App name'
         required: true
-        default: framesextractor-produto
+        default: frames-extractor
       deploy:
         description: 'Fazer deploy após build?'
         required: false
@@ -45,7 +45,7 @@ jobs:
       - name: Definir app_name e tag segura
         id: vars
         run: |
-          APP_NAME="${{ github.event.inputs.app_name || 'framesextractor-produto' }}"
+          APP_NAME="${{ github.event.inputs.app_name || 'frames-extractor' }}"
           RAW_TAG="${GITHUB_REF##*/}"
           SAFE_TAG=$(echo "$RAW_TAG" | tr '/' '-' | tr ':' '-' | tr ' ' '-')
           echo "tag=$SAFE_TAG" >> $GITHUB_OUTPUT
