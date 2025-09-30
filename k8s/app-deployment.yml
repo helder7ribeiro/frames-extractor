@@ -1,0 +1,77 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frames-extractor-deployment
+  namespace: framegenerator
+spec:
+  replicas: 1
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: frames-extractor
+  template:
+    metadata:
+      labels:
+        app: frames-extractor
+    spec:
+      containers:
+        - name: frames-extractor
+          image: lucasferraz95/frames-extractor:latest
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8090
+          env:
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: aws-credentials
+                  key: AWS_ACCESS_KEY_ID
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: aws-credentials
+                  key: AWS_SECRET_ACCESS_KEY
+            - name: AWS_SESSION_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: aws-credentials
+                  key: AWS_SESSION_TOKEN
+
+            - name: AWS_REGION
+              valueFrom:
+                secretKeyRef:
+                  name: aws-credentials
+                  key: AWS_REGION
+
+            - name: FRAMES_QUEUE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: frames-confs
+                  key: FRAMES_QUEUE_URL
+            - name: FRAMES_VIDEO_BUCKET
+              valueFrom:
+                secretKeyRef:
+                  name: frames-confs
+                  key: FRAMES_VIDEO_BUCKET
+            - name: TOPIC_ARN
+              valueFrom:
+                secretKeyRef:
+                  name: frames-confs
+                  key: TOPIC_ARN
+
+          livenessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8090
+            initialDelaySeconds: 40
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /actuator/health
+              port: 8090
+            initialDelaySeconds: 40
+            periodSeconds: 10

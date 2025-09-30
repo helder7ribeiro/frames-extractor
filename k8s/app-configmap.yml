@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: frames-extractor-config
+  namespace: framegenerator
+data:
+  PROFILE: 'DEV'
